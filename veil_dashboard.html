@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VEIL — Repo Intelligence Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --bg-card: #111111;
+    --bg-hover: #181818;
+    --border: #222222;
+    --border-active: #3a3a3a;
+    --text-primary: #e8e8e8;
+    --text-secondary: #666;
+    --text-dim: #333;
+    --accent: #00ff88;
+    --accent-dim: rgba(0,255,136,0.08);
+    --accent-mid: rgba(0,255,136,0.15);
+    --error: #ff4444;
+    --warn: #ffaa00;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scan line effect */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Header */
+  .header {
+    border-bottom: 1px solid var(--border);
+    padding: 24px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    background: rgba(10,10,10,0.95);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    letter-spacing: 0.1em;
+    margin-left: 4px;
+  }
+
+  .header-meta {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    text-align: right;
+    line-height: 1.8;
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .stat-item {
+    padding: 20px 40px;
+    border-right: 1px solid var(--border);
+  }
+
+  .stat-item:last-child { border-right: none; }
+
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--accent);
+    line-height: 1;
+  }
+
+  .stat-value.error { color: var(--error); }
+  .stat-value.warn { color: var(--warn); }
+  .stat-value.dim { color: var(--text-primary); }
+
+  /* Main layout */
+  .main {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    min-height: calc(100vh - 120px);
+  }
+
+  /* Sidebar */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    max-height: calc(100vh - 120px);
+    position: sticky;
+    top: 73px;
+  }
+
+  .sidebar-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .search-box {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-primary);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-box::placeholder { color: var(--text-dim); }
+  .search-box:focus { border-bottom-color: var(--accent); }
+
+  .repo-item {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+  }
+
+  .repo-item:hover { background: var(--bg-hover); }
+
+  .repo-item.active {
+    background: var(--accent-dim);
+    border-left: 2px solid var(--accent);
+  }
+
+  .repo-item.active .repo-name { color: var(--accent); }
+
+  .repo-name {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .repo-summary {
+    font-size: 11px;
+    color: var(--text-secondary);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .repo-status {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .repo-status.error { background: var(--error); }
+  .repo-status.pending { background: var(--text-dim); }
+
+  .repo-langs {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+
+  .lang-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    padding: 1px 6px;
+    border: 1px solid var(--border-active);
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
+  }
+
+  /* Detail panel */
+  .detail {
+    overflow-y: auto;
+    max-height: calc(100vh - 120px);
+  }
+
+  .detail-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    gap: 16px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+  }
+
+  .detail-empty-icon {
+    font-size: 48px;
+    opacity: 0.3;
+  }
+
+  .detail-content {
+    padding: 40px;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .detail-header {
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .detail-name {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  .detail-url {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+
+  .detail-url:hover { color: var(--accent); }
+
+  .detail-meta {
+    display: flex;
+    gap: 24px;
+    margin-top: 16px;
+  }
+
+  .meta-item {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .meta-item span {
+    color: var(--text-primary);
+    font-weight: 500;
+  }
+
+  /* Summary callout */
+  .summary-callout {
+    background: var(--accent-dim);
+    border-left: 2px solid var(--accent);
+    padding: 16px 20px;
+    margin-bottom: 32px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-primary);
+  }
+
+  /* Sections */
+  .section {
+    margin-bottom: 32px;
+  }
+
+  .section-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .section-text {
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text-primary);
+  }
+
+  /* Tech tags */
+  .tech-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .tech-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 12px;
+    border: 1px solid var(--border-active);
+    color: var(--text-primary);
+    letter-spacing: 0.05em;
+    transition: all 0.15s;
+  }
+
+  .tech-tag:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  /* Unknown items */
+  .unknown-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .unknown-item {
+    font-size: 13px;
+    color: var(--text-primary);
+    padding: 10px 14px;
+    background: rgba(255,170,0,0.04);
+    border-left: 2px solid var(--warn);
+    line-height: 1.5;
+  }
+
+  .unknown-item::before {
+    content: '!';
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--warn);
+    margin-right: 8px;
+    font-weight: 600;
+  }
+
+  /* Next steps */
+  .steps-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    counter-reset: steps;
+  }
+
+  .step-item {
+    font-size: 13px;
+    color: var(--text-primary);
+    padding: 10px 14px 10px 40px;
+    border: 1px solid var(--border);
+    line-height: 1.5;
+    position: relative;
+    transition: border-color 0.15s;
+    counter-increment: steps;
+  }
+
+  .step-item:hover { border-color: var(--border-active); }
+
+  .step-item::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 14px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--accent);
+    font-weight: 600;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+
+  /* Report link */
+  .report-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    text-decoration: none;
+    padding: 8px 16px;
+    border: 1px solid var(--accent);
+    transition: all 0.15s;
+    margin-top: 8px;
+  }
+
+  .report-link:hover {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  /* Error state */
+  .error-box {
+    padding: 20px;
+    background: rgba(255,68,68,0.05);
+    border: 1px solid rgba(255,68,68,0.2);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--error);
+  }
+
+  /* Loading */
+  .loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 200px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    gap: 12px;
+  }
+
+  .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-active); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+
+  /* No data banner */
+  .no-data-banner {
+    margin: 40px;
+    padding: 32px;
+    border: 1px dashed var(--border-active);
+    text-align: center;
+    font-family: var(--mono);
+  }
+
+  .no-data-banner h2 {
+    font-size: 14px;
+    color: var(--accent);
+    margin-bottom: 12px;
+    letter-spacing: 0.1em;
+  }
+
+  .no-data-banner p {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.8;
+  }
+
+  .no-data-banner code {
+    color: var(--accent);
+    background: var(--accent-dim);
+    padding: 2px 6px;
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div>
+    <div class="logo">VEIL <span class="logo-sub">/ REPO INTELLIGENCE</span></div>
+  </div>
+  <div class="header-meta" id="header-meta">
+    Loading...
+  </div>
+</header>
+
+<div class="stats-bar" id="stats-bar">
+  <div class="stat-item">
+    <div class="stat-label">Total Repos</div>
+    <div class="stat-value dim" id="stat-total">—</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-label">Analyzed</div>
+    <div class="stat-value" id="stat-done">—</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-label">Errors</div>
+    <div class="stat-value error" id="stat-errors">—</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-label">Languages</div>
+    <div class="stat-value dim" id="stat-langs">—</div>
+  </div>
+</div>
+
+<div class="main">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <span>Repositories</span>
+      <span id="sidebar-count">0</span>
+    </div>
+    <input class="search-box" type="text" placeholder="search repos..." id="search" />
+    <div id="repo-list"></div>
+  </aside>
+
+  <main class="detail" id="detail">
+    <div class="detail-empty" id="detail-empty">
+      <div class="detail-empty-icon">⬡</div>
+      <div>Select a repository</div>
+    </div>
+  </main>
+</div>
+
+<script>
+let allRepos = [];
+let selectedRepo = null;
+
+// Load dashboard_data.json
+async function loadData() {
+  try {
+    const res = await fetch('./dashboard_data.json');
+    if (!res.ok) throw new Error('dashboard_data.json not found');
+    const data = await res.json();
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
+
+function renderStats(data) {
+  if (!data) return;
+
+  const langSet = new Set();
+  data.repos.forEach(r => (r.languages || []).forEach(l => langSet.add(l)));
+
+  document.getElementById('stat-total').textContent = data.total || data.repos.length;
+  document.getElementById('stat-done').textContent = data.done || data.repos.filter(r => r.status === 'done').length;
+  document.getElementById('stat-errors').textContent = data.errors || data.repos.filter(r => r.status === 'error').length;
+  document.getElementById('stat-langs').textContent = langSet.size;
+
+  const date = data.generated_at ? new Date(data.generated_at).toLocaleString('en-US') : '—';
+  document.getElementById('header-meta').innerHTML =
+    `BY ODD PLAYGROUND<br>Generated: ${date}`;
+}
+
+function renderSidebar(repos) {
+  const list = document.getElementById('repo-list');
+  list.innerHTML = '';
+  document.getElementById('sidebar-count').textContent = repos.length;
+
+  repos.forEach(repo => {
+    const el = document.createElement('div');
+    el.className = 'repo-item' + (selectedRepo?.name === repo.name ? ' active' : '');
+    el.innerHTML = `
+      <div class="repo-status ${repo.status === 'error' ? 'error' : repo.status === 'pending' ? 'pending' : ''}"></div>
+      <div class="repo-name">${repo.name}</div>
+      <div class="repo-summary">${repo.summary || repo.error || 'Pending'}</div>
+      <div class="repo-langs">
+        ${(repo.languages || []).slice(0, 3).map(l => `<span class="lang-tag">${l}</span>`).join('')}
+      </div>
+    `;
+    el.addEventListener('click', () => selectRepo(repo));
+    list.appendChild(el);
+  });
+}
+
+function selectRepo(repo) {
+  selectedRepo = repo;
+  renderSidebar(getCurrentRepos());
+  renderDetail(repo);
+}
+
+function renderDetail(repo) {
+  const detail = document.getElementById('detail');
+
+  if (repo.status === 'error') {
+    detail.innerHTML = `
+      <div class="detail-content">
+        <div class="detail-header">
+          <div class="detail-name">${repo.name}</div>
+          <a href="${repo.url}" target="_blank" class="detail-url">${repo.url}</a>
+        </div>
+        <div class="error-box">
+          Analysis failed<br><br>${repo.error}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const techTags = (repo.tech_stack || []).map(t => `<span class="tech-tag">${t}</span>`).join('');
+  const unknownItems = (repo.what_i_didnt_know || []).map(i => `<div class="unknown-item">${i}</div>`).join('');
+  const stepItems = (repo.next_steps || []).map(s => `<div class="step-item">${s}</div>`).join('');
+
+  detail.innerHTML = `
+    <div class="detail-content">
+      <div class="detail-header">
+        <div class="detail-name">${repo.name}</div>
+        <a href="${repo.url}" target="_blank" class="detail-url">↗ ${repo.url}</a>
+        <div class="detail-meta">
+          <div class="meta-item">Files <span>${repo.file_count || '—'}</span></div>
+          <div class="meta-item">Commits <span>${repo.commit_count || '—'}</span></div>
+          <div class="meta-item">Analyzed <span>${repo.analyzed_at ? new Date(repo.analyzed_at).toLocaleDateString('en-US') : '—'}</span></div>
+        </div>
+      </div>
+
+      ${repo.summary ? `<div class="summary-callout">${repo.summary}</div>` : ''}
+
+      ${repo.purpose ? `
+      <div class="section">
+        <div class="section-title">Purpose</div>
+        <div class="section-text">${repo.purpose}</div>
+      </div>` : ''}
+
+      ${repo.architecture ? `
+      <div class="section">
+        <div class="section-title">Architecture</div>
+        <div class="section-text">${repo.architecture}</div>
+      </div>` : ''}
+
+      ${techTags ? `
+      <div class="section">
+        <div class="section-title">Tech stack</div>
+        <div class="tech-list">${techTags}</div>
+      </div>` : ''}
+
+      ${unknownItems ? `
+      <div class="section">
+        <div class="section-title">What you might have missed</div>
+        <div class="unknown-list">${unknownItems}</div>
+      </div>` : ''}
+
+      ${stepItems ? `
+      <div class="section">
+        <div class="section-title">Next steps</div>
+        <div class="steps-list">${stepItems}</div>
+      </div>` : ''}
+
+      ${repo.report_file ? `
+      <div class="section">
+        <div class="section-title">Full report</div>
+        <a href="reports/${repo.name}.md" target="_blank" class="report-link">
+          ↗ ${repo.name}.md
+        </a>
+      </div>` : ''}
+    </div>
+  `;
+}
+
+function getCurrentRepos() {
+  const q = document.getElementById('search').value.toLowerCase();
+  if (!q) return allRepos;
+  return allRepos.filter(r =>
+    r.name.toLowerCase().includes(q) ||
+    (r.summary || '').toLowerCase().includes(q) ||
+    (r.languages || []).some(l => l.toLowerCase().includes(q))
+  );
+}
+
+// Placeholder when no dashboard_data.json
+function getPlaceholderData() {
+  return {
+    generated_at: new Date().toISOString(),
+    total: 24,
+    done: 0,
+    errors: 0,
+    repos: [
+      "agentos_mvp","agentos_reference","agentos_master","agentos",
+      "deal-lens","aicivic-mvp","mission-engine","zeroenv",
+      "worldsim-eval","agent-accountability-eval","spk_balance",
+      "agent-eval-toolkit","agenteval-quest-pack","ai-bedrock-chatbot",
+      "agent-lens","pmf-finder","judgement-engine","storyos",
+      "stage","structure-it","deciscope","odd-agentos","odd-live","odd-runway"
+    ].map(name => ({
+      name,
+      url: `https://github.com/higuseonhye/${name}`,
+      status: 'pending',
+      summary: '',
+      purpose: '',
+      languages: [],
+      file_count: 0,
+      commit_count: 0,
+      tech_stack: [],
+      what_i_didnt_know: [],
+      next_steps: [],
+    }))
+  };
+}
+
+async function init() {
+  let data = await loadData();
+  const hasRealData = !!data;
+
+  if (!data) {
+    data = getPlaceholderData();
+    // Show instruction banner
+    const detail = document.getElementById('detail');
+    detail.innerHTML = `
+        <div class="no-data-banner">
+        <h2>⬡ VEIL DASHBOARD</h2>
+        <p>
+          No batch data yet.<br><br>
+          Run the batch analyzer (set API keys or use offline mode):<br><br>
+          <code>python veil_batch.py</code><br><br>
+          Refresh this page after it finishes.
+        </p>
+      </div>
+    `;
+  }
+
+  allRepos = data.repos || [];
+  renderStats(data);
+  renderSidebar(allRepos);
+
+  if (hasRealData && allRepos.length > 0) {
+    selectRepo(allRepos[0]);
+  }
+}
+
+document.getElementById('search').addEventListener('input', () => {
+  renderSidebar(getCurrentRepos());
+});
+
+init();
+</script>
+</body>
+</html>

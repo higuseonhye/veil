@@ -1,0 +1,9 @@
+# VEIL generated outputs (re-run veil / veil_batch to recreate)
+reports/
+dashboard_data.json
+report.md
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
